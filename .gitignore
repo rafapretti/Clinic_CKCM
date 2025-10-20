@@ -1,0 +1,39 @@
+# Environment variables (NEVER commit this!)
+.env
+
+# Sensitive configuration files
+config/google_config_backup.php
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Logs
+*.log
+error_log
+debug.log
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Backup files
+*.bak
+*.backup
+*_backup.*
+*_old.*
+
+# Uploaded files (optional - uncomment if you don't want to track uploads)
+# student_pic/*
+# admin_pic/*
+# nurse_pic/*
