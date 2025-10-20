@@ -1,0 +1,188 @@
+╔════════════════════════════════════════════════════════════════════════════════╗
+║                    CKCM CLINIC DATABASE ER DIAGRAM (TEXT)                     ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          CORE ENTITY RELATIONSHIPS                          │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+                            ┌──────────────────┐
+                            │  academic_year   │
+                            ├──────────────────┤
+                            │ PK academic_year_id
+                            │    year_name     │
+                            │    start_date    │
+                            │    end_date      │
+                            │    status        │
+                            └────────┬─────────┘
+                                     │
+                                     │ 1
+                                     │
+                    ┌────────────────┴────────────────┐
+                    │                                  │
+                    │ many                             │ many
+                    │                                  │
+         ┌──────────▼──────────┐          ┌───────────▼────────────┐
+         │    student_tbl      │          │ year_progression_log   │
+         ├─────────────────────┤          ├────────────────────────┤
+         │ PK user_id          │          │ PK log_id              │
+         │    student_id (UQ)  │          │ FK student_id          │
+         │ FK academic_year_id │          │ FK academic_year_id    │
+         │    first_name       │          │    old_year_level      │
+         │    last_name        │          │    new_year_level      │
+         │    email            │          │    progression_date    │
+         │    department       │          │    status              │
+         │    year_level       │          └────────────────────────┘
+         └──────────┬──────────┘
+                    │
+                    │ 1
+                    │
+        ┌───────────┴───────────┬───────────────┬──────────────┬──────────────┐
+        │                       │               │              │              │
+        │ many                  │ many          │ many         │ many         │ many
+        │                       │               │              │              │
+┌───────▼────────┐   ┌──────────▼──────┐  ┌───▼──────────┐ ┌─▼────────────┐ ┌──▼──────────────┐
+│   vital_tbl    │   │  bmi_history    │  │ record_tbl   │ │incident_report│ │health_status_tbl│
+├────────────────┤   ├─────────────────┤  ├──────────────┤ ├───────────────┤ ├─────────────────┤
+│ PK vital_id    │   │PK bmi_history_id│  │PK record_id  │ │PK incident_id │ │PK health_status_id
+│ FK student_id  │   │FK student_id    │  │FK student_id │ │FK student_id  │ │FK student_id    │
+│ blood_pressure │   │   bmi           │  │ record_type  │ │incident_date  │ │health_status_name
+│ temperature    │   │   bmi_status    │  │ record_date  │ │incident_type  │ │heal_status_status
+│ pulse_rate     │   │   date_recorded │  │ chief_complaint│ description   │ │datetime_created │
+│ respiratory_rate│  └─────────────────┘  │ treatment    │ │action_taken   │ └─────────────────┘
+│ height         │                        │ medicine_taken│ │reported_by    │
+│ weight         │                        └──────────────┘ └───────────────┘
+│ datetime_created│
+└────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        MEDICINE MANAGEMENT SYSTEM                           │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+         ┌──────────────────┐                    ┌──────────────────┐
+         │  student_tbl     │                    │  medicines_tbl   │
+         ├──────────────────┤                    ├──────────────────┤
+         │ PK user_id       │                    │ PK medicine_id   │
+         │    student_id(UQ)│                    │    medicine_name │
+         └────────┬─────────┘                    │    description   │
+                  │                              │    stocks        │
+                  │ 1                            └────────┬─────────┘
+                  │                                       │
+                  │                                       │ 1
+                  │                                       │
+                  │          ┌────────────────────────────┘
+                  │          │
+                  │ many     │ many
+                  │          │
+            ┌─────▼──────────▼─────┐
+            │ medicine_requests    │
+            ├──────────────────────┤
+            │ PK request_id        │
+            │ FK student_id        │
+            │ FK medicine_id       │
+            │    quantity          │
+            │    reason            │
+            │    status            │
+            │    requested_at      │
+            └──────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           ARCHIVE SYSTEM                                    │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+                            ┌──────────────────┐
+                            │  academic_year   │
+                            ├──────────────────┤
+                            │ PK academic_year_id
+                            └────────┬─────────┘
+                                     │
+                                     │ 1
+                                     │
+        ┌────────────────────────────┴────────────────────────────┐
+        │                    │                  │                 │
+        │ many               │ many             │ many            │ many
+        │                    │                  │                 │
+┌───────▼──────────┐  ┌──────▼──────────┐  ┌───▼──────────┐  ┌──▼──────────────┐
+│archived_students │  │archived_vitals  │  │archived_records│ │archived_incidents│
+├──────────────────┤  ├─────────────────┤  ├────────────────┤ ├──────────────────┤
+│PK archive_id     │  │PK archive_vital_id│ │PK archive_record_id│PK archive_incident_id
+│FK academic_year_id│ │FK academic_year_id│ │FK academic_year_id│FK academic_year_id
+│   student_id*    │  │   student_id*   │  │   student_id*  │ │   student_id*    │
+│   (historical)   │  │   (historical)  │  │   (historical) │ │   (historical)   │
+└──────────────────┘  └─────────────────┘  └────────────────┘ └──────────────────┘
+
+        │                    │
+        │ many               │ many
+        │                    │
+┌───────▼──────────────────┐  ┌──────▼────────────────┐
+│archived_medicine_requests│  │archived_health_status │
+├──────────────────────────┤  ├───────────────────────┤
+│PK archive_request_id     │  │PK archive_health_id   │
+│FK academic_year_id       │  │FK academic_year_id    │
+│   student_id* (historical)│ │   student_id* (historical)
+└──────────────────────────┘  └───────────────────────┘
+
+* Note: Archived tables contain historical student_id values but do NOT have
+  foreign key constraints to student_tbl (students may no longer exist)
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          REFERENCE TABLES                                   │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
+│   course_tbl     │  │  year_lvl_tbl    │  │   admin_tbl      │
+├──────────────────┤  ├──────────────────┤  ├──────────────────┤
+│ PK course_id     │  │ PK year_lvl_id   │  │ PK admin_id      │
+│    course_name   │  │    year_lvl_name │  │    admin_username│
+│    course_info   │  └──────────────────┘  │    admin_password│
+└──────────────────┘                        │    first_name    │
+                                            │    last_name     │
+┌──────────────────┐                        │    admin_position│
+│  reminder_tbl    │                        └──────────────────┘
+├──────────────────┤
+│ PK reminder_id   │  ┌──────────────────┐
+│    reminder_title│  │ password_resets  │
+│    reminder_type │  ├──────────────────┤
+│    description   │  │ PK id            │
+│    reminder_pic  │  │    email         │
+└──────────────────┘  │    token         │
+                      │    expires_at    │
+                      └──────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          RELATIONSHIP LEGEND                                │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+PK  = Primary Key
+FK  = Foreign Key
+UQ  = Unique Key
+─── = One-to-Many Relationship
+│   = Relationship Line
+▼   = Foreign Key Direction (points to child table)
+
+CASCADE BEHAVIORS:
+├─ CASCADE:  Child records deleted when parent is deleted
+├─ RESTRICT: Cannot delete parent if children exist
+└─ SET NULL: Foreign key set to NULL when parent is deleted
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          CARDINALITY SUMMARY                                │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+academic_year (1) ----< (many) student_tbl
+academic_year (1) ----< (many) year_progression_log
+academic_year (1) ----< (many) archived_* tables
+
+student_tbl (1) ----< (many) vital_tbl
+student_tbl (1) ----< (many) bmi_history
+student_tbl (1) ----< (many) record_tbl
+student_tbl (1) ----< (many) incident_report
+student_tbl (1) ----< (many) medicine_requests
+student_tbl (1) ----< (many) health_status_tbl
+student_tbl (1) ----< (many) year_progression_log
+
+medicines_tbl (1) ----< (many) medicine_requests
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          TOTAL FOREIGN KEYS: 16                             │
+└─────────────────────────────────────────────────────────────────────────────┘

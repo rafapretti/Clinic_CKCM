@@ -1,0 +1,38 @@
+# CKCM Clinic - Git Ignore File
+# Add these entries to your .gitignore to protect sensitive data
+
+# Google OAuth Configuration (contains sensitive credentials)
+config/google_config.php
+
+# Database Configuration (if it contains passwords)
+# config/db_connect.php
+
+# Uploaded Files
+student_pic/*
+!student_pic/.gitkeep
+medicines_pic/*
+!medicines_pic/.gitkeep
+notification_img/*
+!notification_img/.gitkeep
+
+# System Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE Files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+error_log
+debug.log
+
+# Temporary Files
+*.tmp
+*.temp
+*.cache

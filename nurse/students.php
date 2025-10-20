@@ -1,0 +1,1208 @@
+<?php
+require '../config/db_connect.php';
+session_start();
+
+// Check if admin is logged in, else redirect to login page
+if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
+    header("Location: login.php");
+    exit();
+}
+
+
+// Fetch department options
+$departments = $conn->query("SELECT `course_name` FROM `course_tbl`");
+
+// Fetch year level options
+$year_levels = $conn->query("SELECT `year_lvl_name` FROM `year_lvl_tbl`");
+
+
+
+// Build query with filters
+$sql = "SELECT `user_id`, `student_id`, `first_name`, `middle_name`, `last_name`, `extension`, `email`, `gender`, 
+        `department`, `year_level`, `profile_picture` FROM `student_tbl` WHERE 1";
+
+// Fetch initial total students count
+$total_students_query = "SELECT COUNT(*) AS total_students FROM `student_tbl`";
+$total_students_result = $conn->query($total_students_query);
+$total_students = $total_students_result->fetch_assoc()['total_students'];
+
+$result = $conn->query($sql);
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="../system_images/ckcm_logo.png" type="image/x-icon">
+    <title> Clinic Admin | Students CKCM, Inc.</title>
+    <link rel="stylesheet" href="../css/main.css?v=<?php echo time(); ?>">
+</head>
+
+<body>
+    <?php include 'side_nav.php'; ?>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <?php include 'header.php'; ?>
+
+        <main>
+            <div class="search-container">
+                <input type="text" id="search" placeholder="Search . . .">
+                <div class="select-container">
+                    <select id="department">
+                        <option value="">Filter by: Department (default)</option>
+                        <?php while ($row = $departments->fetch_assoc()) { ?>
+                            <option value="<?php echo $row['course_name']; ?>"><?php echo $row['course_name']; ?></option>
+                        <?php } ?>
+                    </select>
+                    <select id="year_level">
+                        <option value="">Filter by: Year Level (default)</option>
+                        <?php while ($row = $year_levels->fetch_assoc()) { ?>
+                            <option value="<?php echo $row['year_lvl_name']; ?>"><?php echo $row['year_lvl_name']; ?>
+                            </option>
+                        <?php } ?>
+                    </select>
+                    <select id="gender">
+                        <option value="">Filter by: Gender (default)</option>
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                    </select>
+                    <button type="button" id="resetFiltersBtn" class="btn btn-danger" style="display: none; padding: 8px 20px;">
+                        <i class="fa-solid fa-rotate-left"></i> Reset
+                    </button>
+                </div>
+            </div>
+
+            <!-- Students Table -->
+            <form id="students-table-form" method="POST" action="delete_students.php" onsubmit="return confirmBatchDelete();">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="students-table">
+                        <thead>
+                            <tr>
+                                <th><input type="checkbox" id="select-all"></th>
+                                <th>Student ID</th>
+                                <th>Full Name</th>
+                                <th>Gender</th>
+                                <th>Department</th>
+                                <th>Year Level</th>
+                                <th>Email</th>
+                                <th></th> <!-- For buttons only, no header text -->
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php
+                        if ($result->num_rows > 0) {
+                            while ($row = $result->fetch_assoc()) {
+                                $full_name = $row['first_name'] . ' ' . $row['middle_name'] . ' ' . $row['last_name'] . ' ' . $row['extension'];
+                                echo "<tr>";
+                                echo "<td><input type='checkbox' name='student_ids[]' value='{$row['student_id']}' class='student-checkbox'></td>";
+                                echo "<td>" . htmlspecialchars($row['student_id']) . "</td>";
+                                echo "<td>" . htmlspecialchars($full_name) . "</td>";
+                                echo "<td>" . htmlspecialchars($row['gender']) . "</td>";
+                                echo "<td>" . htmlspecialchars($row['department']) . "</td>";
+                                echo "<td>" . htmlspecialchars($row['year_level']) . "</td>";
+                                echo "<td>" . htmlspecialchars($row['email']) . "</td>";
+                                echo "<td>\n" .
+                                    "<a href='view_student.php?student_id={$row['student_id']}' class='gray-btn'><i class='fa-solid fa-eye'></i> View Details</a>" .
+                                "</td>";
+                                echo "</tr>";
+                            }
+                        } else {
+                            echo "<tr><td colspan='8'>No students found.</td></tr>";
+                        }
+                        ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="footer-container">
+                    <label>Total Students: <span id="total-students-label"><?php echo $total_students; ?></span></label>
+                    <button type="submit" class="btn btn-danger delete-btn-red" id="delete-selected-btn"><i class="fa-solid fa-trash"></i> Delete</button>
+                </div>
+            </form>
+            <script>
+                // Select all checkbox logic
+                document.addEventListener('DOMContentLoaded', function() {
+                    initializeSelectAll();
+                });
+                // Confirm batch delete
+                function confirmBatchDelete() {
+                    const checked = document.querySelectorAll('.student-checkbox:checked').length;
+                    if (!checked) {
+                        Swal.fire({ icon: 'warning', title: 'No students selected', text: 'Please select at least one student to delete.' });
+                        return false;
+                    }
+                    return confirm('Are you sure you want to delete the selected students?');
+                }
+            </script>
+
+            <script>
+                // Restore filters from sessionStorage on page load
+                document.addEventListener('DOMContentLoaded', function() {
+                    const searchInput = document.getElementById('search');
+                    const departmentFilter = document.getElementById('department');
+                    const yearLevelFilter = document.getElementById('year_level');
+                    const genderFilter = document.getElementById('gender');
+                    const resetBtn = document.getElementById('resetFiltersBtn');
+                    
+                    const savedSearch = sessionStorage.getItem('studentsSearch');
+                    const savedDept = sessionStorage.getItem('studentsDept');
+                    const savedYear = sessionStorage.getItem('studentsYear');
+                    const savedGender = sessionStorage.getItem('studentsGender');
+                    
+                    if (savedSearch) searchInput.value = savedSearch;
+                    if (savedDept) departmentFilter.value = savedDept;
+                    if (savedYear) yearLevelFilter.value = savedYear;
+                    if (savedGender) genderFilter.value = savedGender;
+                    
+                    // Apply filters if any were restored
+                    if (savedSearch || savedDept || savedYear || savedGender) {
+                        setTimeout(() => filterStudents(), 100);
+                    }
+                    
+                    // Check if filters are active to show reset button
+                    checkFiltersActive();
+                    
+                    // Auto-search with debouncing (wait 500ms after user stops typing)
+                    let searchTimeout;
+                    searchInput.addEventListener('input', function() {
+                        clearTimeout(searchTimeout);
+                        searchTimeout = setTimeout(function() {
+                            filterStudents();
+                        }, 500);
+                    });
+                    
+                    // Filter dropdowns work on change
+                    departmentFilter.addEventListener('change', filterStudents);
+                    yearLevelFilter.addEventListener('change', filterStudents);
+                    genderFilter.addEventListener('change', filterStudents);
+                    
+                    // Reset button click
+                    resetBtn.addEventListener('click', resetFilters);
+                });
+            
+                function checkFiltersActive() {
+                    const search = document.getElementById('search').value.trim();
+                    const department = document.getElementById('department').value;
+                    const yearLevel = document.getElementById('year_level').value;
+                    const gender = document.getElementById('gender').value;
+                    
+                    const hasFilters = search !== '' || department !== '' || yearLevel !== '' || gender !== '';
+                    document.getElementById('resetFiltersBtn').style.display = hasFilters ? 'block' : 'none';
+                }
+                
+                function resetFilters() {
+                    // Clear all inputs and filters
+                    document.getElementById('search').value = '';
+                    document.getElementById('department').value = '';
+                    document.getElementById('year_level').value = '';
+                    document.getElementById('gender').value = '';
+                    
+                    // Clear sessionStorage
+                    sessionStorage.removeItem('studentsSearch');
+                    sessionStorage.removeItem('studentsDept');
+                    sessionStorage.removeItem('studentsYear');
+                    sessionStorage.removeItem('studentsGender');
+                    
+                    // Reload the page to restore original table
+                    location.reload();
+                }
+            
+                function filterStudents() {
+                    const search = document.getElementById('search').value;
+                    const department = document.getElementById('department').value;
+                    const yearLevel = document.getElementById('year_level').value;
+                    const gender = document.getElementById('gender').value;
+
+                    // Save filters to sessionStorage
+                    sessionStorage.setItem('studentsSearch', search);
+                    sessionStorage.setItem('studentsDept', department);
+                    sessionStorage.setItem('studentsYear', yearLevel);
+                    sessionStorage.setItem('studentsGender', gender);
+                    
+                    // Check if filters are active
+                    checkFiltersActive();
+
+                    const queryString = `?search=${search}&department=${department}&year_level=${yearLevel}&gender=${gender}`;
+                    fetch(`fetch_students.php${queryString}`)
+                        .then(response => response.text())
+                        .then(data => {
+                            document.getElementById('students-table').innerHTML = data;
+
+                            // Update total students
+                            const totalStudents = document.getElementById('total-students').textContent;
+                            document.getElementById('total-students-label').textContent = totalStudents;
+
+                            // Reinitialize select-all checkbox after filtering
+                            initializeSelectAll();
+                            
+                            // Reinitialize pagination after filtering
+                            paginateTable('students-table', 10);
+                        })
+                        .catch(error => console.error('Error:', error));
+                }
+
+                // Function to initialize select-all checkbox
+                function initializeSelectAll() {
+                    const selectAll = document.getElementById('select-all');
+                    if (selectAll) {
+                        selectAll.checked = false; // Reset checkbox
+                        selectAll.addEventListener('change', function() {
+                            const checkboxes = document.querySelectorAll('.student-checkbox');
+                            checkboxes.forEach(cb => cb.checked = selectAll.checked);
+                        });
+                    }
+                }
+            </script>
+
+
+
+
+
+
+
+
+<!-- Update Modal -->
+<div id="update-modal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">&times;</span>
+        <h3>Update Record</h3>
+        <form id="update-form" method="POST">
+            <input type="hidden" id="student_id" name="student_id">
+
+            <label>Admission Type:</label>
+            <div style="display:flex;margin-bottom: 10px; align-items: center; width: 100%; justify-content: center; ">
+                <label style="margin-right: 15px;">
+                    <input type="radio" name="record_type" value="walk-in" required> Walk-in
+                </label>
+                <label>
+                    <input type="radio" name="record_type" value="emergency" required> Emergency
+                </label>
+            </div>      
+            <label for="student_name">Student Name:</label>
+            <input type="text" id="student_name" name="student_name" readonly>
+
+            <label for="student_department">Department:</label>
+            <input type="text" id="student_department" name="student_department" readonly>
+
+            <label for="chief_complaint">Chief Complaint:</label>
+            <textarea id="chief_complaint" name="chief_complaint" required oninput="debouncedSuggestion();"></textarea>
+
+            <small id="ai-suggestion" style="display: block; font-size: 12px; color: gray; margin-bottom:10px;"></small>
+            <small id="complaint-suggestion"
+                style="display: block; font-size: 12px; color: #EB5704; margin-bottom:5px;"></small>
+
+            <!-- Info, Symptoms, Prevention, Recommended Medicine Sections -->
+            <div id="ai-info-container" style="display:none; margin-bottom: 15px; color: var(--text-color2);">
+                <h4>Details:</h4>
+                <p><strong>Info:</strong> <span id="ai-info"></span></p>
+                <p><strong>Symptoms:</strong> <span id="ai-symptoms"></span></p>
+                <p><strong>Prevention:</strong> <span id="ai-prevention"></span></p>
+                <p><strong>Recommended Medicine:</strong> <span id="ai-medicine"></span></p> <!-- Added this line -->
+            </div>
+
+
+            <label for="treatment">Treatment (AI Assisted Suggestion):</label>
+            <textarea id="treatment" name="treatment" required></textarea>
+
+            <!-- Loading Indicator -->
+            <div id="loading-indicator" style="display: none; font-size: 12px; color: blue;">
+                🔄 Fetching AI suggestion...
+            </div>
+
+            <label>Medicine/Remedy Taken (available only):</label>
+            <input type="text" id="medicineSearch" placeholder="Search for medicine..." onkeyup="filterMedicines()">
+            <div id="medicineList">
+                <?php
+                $sql = "SELECT medicine_id, medicine_name FROM medicines_tbl WHERE stocks > 0";
+                $result = $conn->query($sql);
+                $medicineCount = 0; // Counter to track displayed medicines
+                
+                if ($result->num_rows > 0) {
+                    while ($row = $result->fetch_assoc()) {
+                        $hiddenClass = ($medicineCount >= 3) ? 'hidden-medicine' : ''; // Hide if more than 3
+                        echo '<div class="medicine-item ' . $hiddenClass . '">';
+                        echo '<span class="medicine-name">' . $row['medicine_name'] . '</span>';
+                        echo '<input type="checkbox" name="medicine_taken[]" value="' . $row['medicine_name'] . '"> ';
+                        echo '</div>';
+                        $medicineCount++;
+                    }
+                } else {
+                    echo '<p style="color: red;">No available medicines.</p>';
+                }
+                ?>
+            </div>
+
+            <script>
+                function filterMedicines() {
+                    let input = document.getElementById("medicineSearch").value.toLowerCase();
+                    let medicines = document.querySelectorAll(".medicine-item");
+
+                    medicines.forEach(function (medicine) {
+                        let name = medicine.querySelector(".medicine-name").textContent.toLowerCase();
+                        if (name.includes(input) || input === "") {
+                            medicine.style.display = "flex";
+                        } else {
+                            medicine.style.display = "none";
+                        }
+                    });
+                }
+            </script>
+
+            <style>
+                #medicineSearch {
+                    width: 100%;
+                    padding: 8px;
+                    margin-bottom: 10px;
+                }
+
+                .medicine-item {
+                    display: flex;
+                    flex-direction: row;
+                    justify-content: space-between;
+                    margin-bottom: 5px;
+                }
+
+                .medicine-item span {
+                    color: var(--text-color);
+                    width: 100%;
+                }
+
+                .medicine-item input {
+                    width: 10%;
+                }
+
+                .hidden-medicine {
+                    display: none;
+                    /* Hide medicines beyond the first 3 */
+                }
+            </style>
+
+
+
+
+
+            <button type="submit"><i class="fa-solid fa-file-arrow-up"></i> Save Record</button>
+        </form>
+    </div>
+</div>
+
+
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    let debounceTimer;
+
+    function debouncedSuggestion() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(getTreatmentSuggestion, 1000); // Delay API call by 1 second
+    }
+
+    function getTreatmentSuggestion() {
+        const chiefComplaintField = document.getElementById('chief_complaint');
+        const chiefComplaint = chiefComplaintField.value.trim();
+        const treatmentField = document.getElementById('treatment');
+        const suggestionBox = document.getElementById('ai-suggestion');
+        const loadingIndicator = document.getElementById('loading-indicator');
+
+        // AI Info Fields
+        const aiInfoContainer = document.getElementById('ai-info-container');
+        const aiInfo = document.getElementById('ai-info');
+        const aiSymptoms = document.getElementById('ai-symptoms');
+        const aiPrevention = document.getElementById('ai-prevention');
+        const aiMedicine = document.getElementById('ai-medicine'); // Added for recommended medicine
+
+        if (chiefComplaint.length < 3) {
+            suggestionBox.innerHTML = "";
+            treatmentField.value = "";
+            loadingIndicator.style.display = "none";
+            aiInfoContainer.style.display = "none";
+            return;
+        }
+
+        suggestionBox.innerHTML = "";
+        treatmentField.value = "";
+        loadingIndicator.style.display = "block";
+
+        fetch('ai_suggest.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ complaint: chiefComplaint })
+        })
+            .then(response => response.json())
+            .then(data => {
+                console.log("AI Response:", data);  // 🔍 Debugging: Check API Response
+
+                loadingIndicator.style.display = "none";
+
+                if (data.suggestions && data.suggestions.length > 0) {
+                    suggestionBox.innerHTML = "Did you mean: ";
+                    data.suggestions.forEach(suggestion => {
+                        let suggestionElement = document.createElement("span");
+                        suggestionElement.innerText = suggestion;
+                        suggestionElement.style.cursor = "pointer";
+                        suggestionElement.style.color = "blue";
+                        suggestionElement.style.marginRight = "10px";
+                        suggestionElement.style.textDecoration = "underline";
+                        suggestionElement.onclick = function () {
+                            chiefComplaintField.value = suggestion;
+                            getTreatmentSuggestion();
+                        };
+                        suggestionBox.appendChild(suggestionElement);
+                    });
+                } else {
+                    suggestionBox.innerText = "No similar complaints found.";
+                }
+
+                treatmentField.value = data.treatment || "No AI suggestion available.";
+
+                // ✅ Ensure AI Info, Symptoms, and Prevention are displayed
+                if (data.information || data.symptoms || data.prevention) {
+                    console.log("Info:", data.information);
+                    console.log("Symptoms:", data.symptoms);
+                    console.log("Prevention:", data.prevention);
+                    console.log("Medicine:", data.medicine); // Debugging for medicine
+
+                    aiInfo.innerText = data.information || "No information available.";
+                    aiSymptoms.innerText = data.symptoms || "No symptoms listed.";
+                    aiPrevention.innerText = data.prevention || "No prevention steps available.";
+                    aiMedicine.innerText = data.medicine || "No recommended medicine."; // Display recommended medicine
+                    aiInfoContainer.style.display = "block";  // ✅ Ensure section is visible
+                } else {
+                    aiInfoContainer.style.display = "none";   // ✅ Hide if no data is available
+                }
+            })
+            .catch(error => {
+                console.error('AI Error:', error);
+                suggestionBox.innerText = "AI service unavailable.";
+                loadingIndicator.style.display = "none";
+            });
+    }
+
+
+    function showUpdateModal(studentId, fullName, department) {
+        document.getElementById('student_id').value = studentId;
+        document.getElementById('student_name').value = fullName;
+        document.getElementById('student_department').value = department;
+        document.getElementById('update-modal').style.display = 'block';
+
+    }
+
+    function closeModal() {
+        document.getElementById('update-modal').style.display = 'none';
+    }
+
+    document.getElementById('update-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+
+        const formData = new FormData(this);
+        fetch('insert_record.php', {
+            method: 'POST',
+            body: formData
+        })
+            .then(response => {
+                if (response.redirected) {
+                    window.location.href = response.url;
+                } else {
+                    return response.text();
+                }
+            })
+            .then(data => {
+                if (data) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: data || 'An unexpected error occurred. Please try again.'
+                    });
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'An unexpected error occurred. Please check your connection.'
+                });
+            });
+    });
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<style>
+    /* Modal Background */
+    .modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+        overflow: auto;
+    }
+
+    /* Modal Content Box */
+    .modal-content {
+        top: 10%;
+        left: 40%;
+        background-color: var(--background-color);
+        border-radius: 10px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        width: 90%;
+        max-width: 500px;
+        padding: 20px;
+        animation: fadeIn 0.3s ease-out;
+        position: relative;
+        overflow: auto;
+    }
+
+    /* Close Button */
+    .close-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        font-size: 20px;
+        font-weight: bold;
+        color: #555;
+        cursor: pointer;
+        transition: color 0.3s ease;
+    }
+
+    .close-btn:hover {
+        color: #000;
+    }
+
+    /* Form Elements */
+    .modal-content h3 {
+        margin-top: 0;
+        font-size: 2rem;
+        text-align: center;
+        color: var(--text-color);
+        margin-bottom: 20px;
+    }
+
+    .modal-content label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+        color: var(--text-color);
+        font-size: 1.2rem;
+    }
+
+    .modal-content input,
+    .modal-content textarea,
+    .modal-content button {
+        width: 100%;
+        padding: 8px;
+        color: var(--text-color);
+        background-color: var(--background-color2);
+        border: 0;
+        border-bottom: 1px solid var(--border-color);
+        margin-bottom: 10px;
+
+    }
+
+    .modal-content input:focus,
+    .modal-content textarea:focus {
+        background-color: var(--background-color2);
+        color: var(--color1);
+        border: 0;
+        border-bottom: 1px solid var(--color1);
+        outline: none;
+    }
+
+    .modal-content textarea {
+        resize: vertical;
+        min-height: 50px;
+    }
+
+    /* Submit Button */
+    .modal-content button {
+        background-color: var(--color3b);
+        color: white;
+        border: none;
+        font-weight: bold;
+        cursor: pointer;
+        transition: background-color 0.3s ease;
+    }
+
+    .modal-content button:hover {
+        background-color: var(--color3);
+    }
+
+    /* Fade-in Animation */
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    /* Tablet Responsiveness */
+    @media (max-width: 1024px) {
+        .table {
+            min-width: 900px;
+        }
+        
+        .table th, .table td {
+            font-size: 0.9rem;
+            padding: 8px 6px;
+        }
+        
+        .search-container {
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .search-container input,
+        .search-container select {
+            width: 100%;
+        }
+    }
+
+    /* Mobile Responsiveness */
+    @media (max-width: 768px) {
+        .table-responsive {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        .table {
+            min-width: 800px;
+            font-size: 0.85rem;
+        }
+        
+        .table th, .table td {
+            padding: 6px 4px;
+            font-size: 0.85rem;
+        }
+        
+        .btn {
+            font-size: 0.8rem;
+            padding: 4px 8px;
+        }
+        
+        .footer-container {
+            flex-direction: column;
+            gap: 10px;
+            align-items: stretch;
+        }
+        
+        .footer-container button {
+            width: 100%;
+        }
+        
+        .search-container {
+            padding: 10px;
+        }
+        
+        .search-container input,
+        .search-container select {
+            font-size: 0.9rem;
+            padding: 8px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .table {
+            min-width: 700px;
+            font-size: 0.75rem;
+        }
+        
+        .table th, .table td {
+            padding: 5px 3px;
+            font-size: 0.75rem;
+        }
+        
+        .btn {
+            font-size: 0.75rem;
+            padding: 3px 6px;
+        }
+        
+        .search-container input,
+        .search-container select {
+            font-size: 0.85rem;
+            padding: 6px;
+        }
+        
+        .footer-container label {
+            font-size: 0.9rem;
+        }
+    }
+</style>
+
+
+
+
+
+<style>
+    .search-container {
+        width: 100%;
+        display: flex;
+        flex-direction: row;
+        justify-content: space-between;
+        background-color: var(--color4);
+        padding: 10px;
+
+        border-bottom: 0;
+        border-top: 0;
+
+    }
+
+
+
+
+
+    .footer-container {
+        padding: 10px;
+        background-color: var(--color4);
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+
+        border-top: 0;
+
+    }
+
+    .footer-container label {
+        font-size: 1.2rem;
+        color: var(--text-color);
+    }
+
+    .footer-container a {
+        text-decoration: none;
+        font-size: 1.2rem;
+        padding: 10px;
+
+        border-radius: 5px;
+        color: var(--text-color);
+    }
+
+    .footer-container a:hover {
+        color: var(--color1);
+        transform: translateY(-2px);
+
+
+    }
+
+    .footer-container a i {
+        margin-right: 5px;
+    }
+</style>
+
+
+
+<style>
+    /* Exact monitoring.php table style for students.php */
+    .table-responsive {
+        width: 100%;
+        overflow-x: auto;
+    }
+    .table {
+        width: 100%;
+        min-width: 1200px;
+        border-collapse: collapse;
+        table-layout: auto;
+    }
+    .table th, .table td {
+        white-space: normal;
+        text-overflow: unset;
+        overflow: visible;
+        max-width: none;
+        word-break: break-word;
+        border: 1px solid var(--border-color);
+        padding: 10px 8px;
+        font-size: 1rem;
+        background: none;
+        color: var(--text-color);
+    }
+    .table th {
+        background-color: var(--color3b);
+        color: #fff;
+        font-weight: bold;
+    }
+    .table-striped tbody tr:nth-of-type(odd) {
+        background-color: var(--background-color2);
+        color: var(--text-color);
+    }
+    .table-striped tbody tr:nth-of-type(even) {
+        background-color: var(--background-color);
+        color: var(--text-color);
+    }
+    .table-hover tbody tr:hover {
+        background-color: var(--color4) !important;
+        color: var(--text-color);
+    }
+    .table td img {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid var(--border-color);
+    }
+    .pill-btn {
+        background: var(--color1);
+        color: #fff;
+        border: none;
+        border-radius: 20px;
+        padding: 6px 18px;
+        font-size: 0.98rem;
+        font-weight: 600;
+        margin: 2px 5px 2px 0;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        transition: background 0.2s, color 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .pill-btn:hover {
+        background: #c0392b;
+        color: #fff;
+    }
+    .gray-btn {
+        background: var(--background-color2);
+        color: var(--text-color);
+        border: none;
+        border-radius: 20px;
+        padding: 6px 18px;
+        font-size: 0.97rem;
+        font-weight: 600;
+        transition: background 0.2s;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .gray-btn:hover {
+        background: var(--color3);
+        color: #fff;
+    }
+</style>
+
+
+
+
+
+<style>
+    /* for sweet alert messages */
+    .swal2-popup {
+        font-family: var(--font-family);
+    }
+</style>
+
+
+
+
+
+<!-- for sweet alert messages -->
+<?php
+// Check for success in the URL
+$success = isset($_GET['success']) ? $_GET['success'] : '';
+
+?>
+<!-- do not touch message for add student success -->
+<script>
+    // Check for success and display SweetAlert
+    const success = "<?php echo $success; ?>";
+    if (success === "student_added") {
+        Swal.fire({
+            icon: 'success',
+            title: 'Student Added',
+            text: 'The student has been successfully added to the database.',
+            confirmButtonText: 'OK'
+        }).then(() => {
+            // Remove the query parameter from the URL so modal does not reappear on reload
+            history.replaceState(null, '', window.location.pathname);
+        });
+    }
+</script>
+
+
+<script>
+    // Check for the status parameter in the URL
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('status') === 'update_success') {
+        Swal.fire({
+            icon: 'success',
+            title: 'Update Successful',
+            text: 'Student details have been updated successfully!',
+            confirmButtonText: 'OK'
+        }).then(() => {
+            // Optionally redirect or clear the query parameter
+            history.replaceState(null, '', window.location.pathname);
+        });
+    }
+</script>
+
+<script>
+    // Check for the status parameter in the URL
+    const urlParams2 = new URLSearchParams(window.location.search);
+    if (urlParams2.get('status') === 'delete_success') {
+        Swal.fire({
+            icon: 'success',
+            title: 'Delete Successful',
+            text: 'Student have been deleted successfully!',
+            confirmButtonText: 'OK'
+        }).then(() => {
+            // Optionally redirect or clear the query parameter
+            history.replaceState(null, '', window.location.pathname);
+        });
+    }
+</script>
+
+<script>
+    // Automatically click the Update Record button if student_id is in the URL
+    document.addEventListener('DOMContentLoaded', function () {
+        const urlParams = new URLSearchParams(window.location.search);
+        const studentId = urlParams.get('student_id');
+        if (studentId) {
+            const btn = document.getElementById('update-btn-' + studentId);
+            if (btn) {
+                btn.click();
+                // Optionally, scroll to the button or modal
+                btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+    });
+</script>
+
+<style>
+    /* Table structure and colors */
+    .table {
+        width: 100%;
+        min-width: 1200px;
+        border-collapse: collapse;
+        table-layout: auto;
+    }
+    .table th, .table td {
+        white-space: normal;
+        text-overflow: unset;
+        overflow: visible;
+        max-width: none;
+        word-break: break-word;
+        border: 1px solid var(--border-color);
+        padding: 10px 8px;
+        font-size: 1rem;
+        background: none;
+        color: var(--text-color);
+    }
+    .table th {
+        background-color: var(--color3b);
+        color: #fff;
+        font-weight: bold;
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 10 !important;
+    }
+    .table thead {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 10 !important;
+    }
+    .table thead tr {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 10 !important;
+    }
+    .table-striped tbody tr:nth-of-type(odd) {
+        background-color: var(--background-color2);
+        color: var(--text-color);
+    }
+    .table-striped tbody tr:nth-of-type(even) {
+        background-color: var(--background-color);
+        color: var(--text-color);
+    }
+    .table-hover tbody tr:hover {
+        background-color: var(--color4) !important;
+        color: var(--text-color);
+    }
+    .table td, .table th {
+        border: 1px solid var(--border-color);
+    }
+    .table td img {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid var(--border-color);
+    }
+    /* Monitoring.php badge style */
+    .badge-info {
+        background: #444;
+        color: #fff;
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 0.96rem;
+        font-weight: 500;
+        display: inline-block;
+        min-width: 70px;
+        text-align: center;
+        margin: 2px 0;
+    }
+    /* Monitoring.php buttons */
+    .btn {
+        padding: 5px 10px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: .9rem;
+        font-weight: 500;
+        margin: 2px 4px 2px 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: opacity 0.2s, background 0.2s;
+    }
+    .btn-primary {
+        background-color: var(--color1);
+        color: #fff;
+    }
+    .btn-secondary {
+        background-color: var(--background-color2);
+        color: var(--text-color);
+    }
+    .btn-sm {
+        font-size: 0.92rem;
+        padding: 4px 12px;
+    }
+    .btn:hover {
+        opacity: 0.9;
+    }
+
+    /* Pagination Styles */
+    .pagination { 
+        display: flex; 
+        justify-content: center; 
+        margin-top: 12px; 
+        gap: 12px; 
+    }
+    
+    .page-btn, .prev-btn, .next-btn {
+        background: var(--color1); 
+        color: #fff; 
+        border: none; 
+        border-radius: 4px;
+        padding: 6px 18px; 
+        font-weight: bold; 
+        cursor: pointer; 
+        font-size: 1rem;
+        display: flex; 
+        align-items: center;
+    }
+    
+    .page-btn.active, .page-btn:hover, .prev-btn:hover, .next-btn:hover { 
+        background: #ff7f32; 
+        color: #fff; 
+    }
+    
+    .page-btn[disabled], .prev-btn[disabled], .next-btn[disabled] { 
+        opacity: 0.5; 
+        cursor: not-allowed; 
+    }
+</style>
+
+<style>
+.delete-btn-red {
+    background-color: #e74c3c !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 6px !important;
+    padding: 10px 28px !important;
+    font-size: 1.05rem !important;
+    font-weight: bold !important;
+    box-shadow: 0 2px 8px rgba(231,76,60,0.08) !important;
+    transition: background 0.2s, box-shadow 0.2s !important;
+    opacity: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+.delete-btn-red:hover, .delete-btn-red:focus {
+    background-color: #c0392b !important;
+    color: #fff !important;
+    box-shadow: 0 4px 12px rgba(231,76,60,0.16) !important;
+    opacity: 1 !important;
+}
+#delete-selected-btn[disabled], .delete-btn-red[disabled] {
+    background-color: #f5bfbf !important;
+    color: #fff !important;
+    opacity: 0.7 !important;
+}
+</style>
+
+<script>
+  // Pagination Function (from monthly_reports.php)
+  function paginateTable(tableId, rowsPerPage) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const tbody = table.querySelector('tbody');
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    let currentPage = 1;
+    const totalPages = Math.ceil(rows.length / rowsPerPage);
+
+    function renderPage(page) {
+      tbody.innerHTML = '';
+      const start = (page - 1) * rowsPerPage;
+      const end = start + rowsPerPage;
+      rows.slice(start, end).forEach(row => tbody.appendChild(row));
+      renderPagination(page);
+    }
+
+    function renderPagination(page) {
+      let pagDiv = table.nextElementSibling;
+      if (!pagDiv || !pagDiv.classList.contains('pagination')) {
+        pagDiv = document.createElement('div');
+        pagDiv.className = 'pagination';
+        table.parentNode.insertBefore(pagDiv, table.nextSibling);
+      }
+      pagDiv.innerHTML = '';
+      
+      const prevBtn = document.createElement('button');
+      prevBtn.innerHTML = '&#x25C0;'; // Left arrow
+      prevBtn.className = 'prev-btn';
+      prevBtn.disabled = page === 1;
+      prevBtn.onclick = () => { if (page > 1) renderPage(page - 1); };
+      pagDiv.appendChild(prevBtn);
+
+      const nextBtn = document.createElement('button');
+      nextBtn.innerHTML = '&#x25B6;'; // Right arrow
+      nextBtn.className = 'next-btn';
+      nextBtn.disabled = page === totalPages;
+      nextBtn.onclick = () => { if (page < totalPages) renderPage(page + 1); };
+      pagDiv.appendChild(nextBtn);
+    }
+
+    renderPage(currentPage);
+  }
+
+  // Initialize pagination on page load
+  document.addEventListener('DOMContentLoaded', function() {
+    paginateTable('students-table', 10);
+  });
+</script>

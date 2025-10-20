@@ -1,0 +1,281 @@
+<?php
+require '../config/db_connect.php';
+session_start();
+
+if (!isset($_SESSION['admin_logged_in']) || $_SESSION['admin_logged_in'] !== true) {
+    header("Location: ../login.php");
+    exit();
+}
+
+$is_nurse = isset($_SESSION['nurse_logged_in']) && $_SESSION['nurse_logged_in'] === true;
+if ($is_nurse) {
+    header("Location: ../nurse/dashboard.php");
+    exit();
+}
+
+// Fetch all nurses
+$nurses_query = "SELECT * FROM nurse_tbl ORDER BY created_at DESC";
+$nurses_result = mysqli_query($conn, $nurses_query);
+?>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="../system_images/ckcm_logo.png" type="image/x-icon">
+    <title>Admin | System Settings CKCM, Inc.</title>
+    <link rel="stylesheet" href="../css/main.css?v=<?php echo time(); ?>">
+</head>
+
+<body>
+    <?php include 'side_nav.php'; ?>
+    <div class="main-content">
+        <?php include 'header.php'; ?>
+        <div class="content" style="overflow: auto; padding: 20px;">
+            <div style="background: var(--color4); padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+                <h1 style="color: var(--text-color); margin-bottom: 10px;">
+                    <i class="fa-solid fa-gears"></i> System Settings
+                </h1>
+                <p style="color: var(--text-color2); margin-bottom: 0;">
+                    <i class="fa-solid fa-info-circle"></i> Configure system-wide settings and preferences.
+                </p>
+            </div>
+
+            <!-- Settings Categories -->
+            <div style="display: grid; gap: 20px;">
+                
+                <!-- Email Configuration -->
+                <div style="background: var(--color4); padding: 20px; border-radius: 10px; border-left: 4px solid #667eea;">
+                    <h3 style="color: var(--text-color); margin-bottom: 15px;">
+                        <i class="fa-solid fa-envelope"></i> Email Configuration
+                    </h3>
+                    <div style="display: grid; gap: 15px;">
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">SMTP Server</label>
+                            <input type="text" value="smtp.gmail.com" style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                            <div>
+                                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">SMTP Port</label>
+                                <input type="text" value="587" style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                            </div>
+                            <div>
+                                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Encryption</label>
+                                <select style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                                    <option>TLS</option>
+                                    <option>SSL</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Sender Email</label>
+                            <input type="email" value="clinic@ckcm.edu" style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                        </div>
+                        <button onclick="testEmail()" style="padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+                            <i class="fa-solid fa-paper-plane"></i> Test Email Configuration
+                        </button>
+                    </div>
+                </div>
+
+                <!-- System Preferences -->
+                <div style="background: var(--color4); padding: 20px; border-radius: 10px; border-left: 4px solid #f5576c;">
+                    <h3 style="color: var(--text-color); margin-bottom: 15px;">
+                        <i class="fa-solid fa-sliders"></i> System Preferences
+                    </h3>
+                    <div style="display: grid; gap: 15px;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                            <div>
+                                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Timezone</label>
+                                <select style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                                    <option selected>Asia/Manila (GMT+8)</option>
+                                    <option>Asia/Tokyo (GMT+9)</option>
+                                    <option>UTC (GMT+0)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Date Format</label>
+                                <select style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                                    <option selected>MM/DD/YYYY</option>
+                                    <option>DD/MM/YYYY</option>
+                                    <option>YYYY-MM-DD</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                            <div>
+                                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Time Format</label>
+                                <select style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                                    <option selected>12-hour (AM/PM)</option>
+                                    <option>24-hour</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Session Timeout</label>
+                                <select style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                                    <option>15 minutes</option>
+                                    <option selected>30 minutes</option>
+                                    <option>1 hour</option>
+                                    <option>2 hours</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Backup Settings -->
+                <div style="background: var(--color4); padding: 20px; border-radius: 10px; border-left: 4px solid #00f2fe;">
+                    <h3 style="color: var(--text-color); margin-bottom: 15px;">
+                        <i class="fa-solid fa-database"></i> Backup Settings
+                    </h3>
+                    <div style="display: grid; gap: 15px;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <input type="checkbox" id="auto_backup" checked style="width: 20px; height: 20px;">
+                            <label for="auto_backup" style="color: var(--text-color); font-weight: bold;">Enable Automatic Backups</label>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                            <div>
+                                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Backup Frequency</label>
+                                <select style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                                    <option selected>Daily</option>
+                                    <option>Weekly</option>
+                                    <option>Monthly</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Retention Period</label>
+                                <select style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                                    <option>7 days</option>
+                                    <option selected>30 days</option>
+                                    <option>90 days</option>
+                                    <option>1 year</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button onclick="backupNow()" style="padding: 10px 20px; background: #00f2fe; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+                            <i class="fa-solid fa-download"></i> Create Backup Now
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Security Settings -->
+                <div style="background: var(--color4); padding: 20px; border-radius: 10px; border-left: 4px solid #ffc107;">
+                    <h3 style="color: var(--text-color); margin-bottom: 15px;">
+                        <i class="fa-solid fa-shield-halved"></i> Security Settings
+                    </h3>
+                    <div style="display: grid; gap: 15px;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <input type="checkbox" id="require_strong_password" checked style="width: 20px; height: 20px;">
+                            <label for="require_strong_password" style="color: var(--text-color); font-weight: bold;">Require Strong Passwords</label>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <input type="checkbox" id="enable_2fa" style="width: 20px; height: 20px;">
+                            <label for="enable_2fa" style="color: var(--text-color); font-weight: bold;">Enable Two-Factor Authentication</label>
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Max Login Attempts</label>
+                            <select style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                                <option>3 attempts</option>
+                                <option selected>5 attempts</option>
+                                <option>10 attempts</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notification Settings -->
+                <div style="background: var(--color4); padding: 20px; border-radius: 10px; border-left: 4px solid #28a745;">
+                    <h3 style="color: var(--text-color); margin-bottom: 15px;">
+                        <i class="fa-solid fa-bell"></i> Notification Settings
+                    </h3>
+                    <div style="display: grid; gap: 15px;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <input type="checkbox" id="low_stock_alert" checked style="width: 20px; height: 20px;">
+                            <label for="low_stock_alert" style="color: var(--text-color); font-weight: bold;">Low Stock Alerts</label>
+                        </div>
+                        <div>
+                            <label style="display: block; margin-bottom: 5px; color: var(--text-color); font-weight: bold;">Low Stock Threshold</label>
+                            <input type="number" value="10" style="width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--border-color);">
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <input type="checkbox" id="email_notifications" checked style="width: 20px; height: 20px;">
+                            <label for="email_notifications" style="color: var(--text-color); font-weight: bold;">Email Notifications</label>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Save Button -->
+            <div style="margin-top: 20px; text-align: center;">
+                <button onclick="saveSettings()" style="padding: 15px 40px; background: var(--color1); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 1.1rem;">
+                    <i class="fa-solid fa-save"></i> Save All Settings
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+    function testEmail() {
+        Swal.fire({
+            title: 'Testing Email Configuration',
+            text: 'Sending test email...',
+            icon: 'info',
+            showConfirmButton: false,
+            timer: 2000
+        }).then(() => {
+            Swal.fire('Success!', 'Test email sent successfully. Please check your inbox.', 'success');
+        });
+    }
+
+    function backupNow() {
+        Swal.fire({
+            title: 'Create Backup',
+            text: 'This will create a complete database backup.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Create Backup',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire({
+                    title: 'Creating Backup...',
+                    text: 'Please wait...',
+                    icon: 'info',
+                    showConfirmButton: false,
+                    timer: 3000
+                }).then(() => {
+                    Swal.fire('Success!', 'Database backup created successfully.', 'success');
+                });
+            }
+        });
+    }
+
+    function saveSettings() {
+        Swal.fire({
+            title: 'Save Settings',
+            text: 'This will save all system settings and apply them immediately.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'Save Settings',
+            cancelButtonText: 'Cancel',
+            confirmButtonColor: '#ff7f32'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire({
+                    title: 'Saving Settings...',
+                    text: 'Please wait...',
+                    icon: 'info',
+                    showConfirmButton: false,
+                    timer: 2000
+                }).then(() => {
+                    Swal.fire('Success!', 'All settings saved successfully.', 'success');
+                });
+            }
+        });
+    }
+    </script>
+</body>
+</html>
